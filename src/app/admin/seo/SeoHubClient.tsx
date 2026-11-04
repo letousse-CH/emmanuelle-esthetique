@@ -492,27 +492,60 @@ export default function SeoHub() {
         keyword_id: kwData.id,
         focus_keyword: analysis.keyword,
         category: analysis.category,
-        funnel_level: analysis.funnel_level || 'découverte',
-        secondary_keywords: analysis.secondaryKeywords,
-        related_questions: analysis.relatedQuestions,
-        ai_prompts: analysis.aiPrompts || [],
-        community_questions: analysis.communityQuestions || [],
-        geo_citation_tips: analysis.geoCitationTips || [],
-        rel_bridge: analysis.rel_bridge || '',
+        secondary_keywords: analysis.secondaryKeywords || [],
+        related_questions: analysis.relatedQuestions || [],
         suggested_title: analysis.suggestedTitle,
         suggested_slug: analysis.suggestedSlug,
-        suggested_intro: analysis.suggestedIntro,
-        content_tips: analysis.contentTips,
-        cta: analysis.cta,
-        opportunity: analysis.opportunity,
+        suggested_intro: analysis.suggestedIntro || analysis.rel_bridge || '',
+        content_tips: analysis.contentTips || [],
+        cta: analysis.cta || '',
+        opportunity: analysis.opportunity || '',
       });
       if (clErr) throw clErr;
+
+      // Ajouter également au Tableau des tâches (colonne Idée)
+      await supabase.from('saved_ideas').insert({
+        type: 'article',
+        title: analysis.suggestedTitle || analysis.keyword,
+        data: {
+          status: 'idee',
+          boardCategory: 'blog',
+          keyword: analysis.keyword,
+          subtitle: `Sujet SEO · ${analysis.category || 'Conseils'}`,
+          editHref: '/admin/blog/new',
+        },
+      });
+
       setSavedOk(true);
       loadLibrary();
     } catch (e: any) {
       setAError(`Le sujet n'a pas pu être enregistré (${e?.message ?? 'erreur inconnue'}). Réessayez.`);
     } finally {
       setSaving(false);
+    }
+  };
+
+  const [addedToBoardSlugs, setAddedToBoardSlugs] = useState<Record<string, boolean>>({});
+
+  const addRecToBoard = async (rec: ScanRecommendation, weekNum: number) => {
+    const key = rec.suggested_slug || rec.keyword;
+    if (addedToBoardSlugs[key]) return;
+    setAddedToBoardSlugs((prev) => ({ ...prev, [key]: true }));
+    try {
+      await supabase.from('saved_ideas').insert({
+        type: 'article',
+        title: rec.suggested_title || rec.keyword,
+        data: {
+          status: 'idee',
+          boardCategory: 'blog',
+          keyword: rec.keyword,
+          subtitle: `Plan SEO · Semaine ${weekNum}`,
+          angle: rec.opportunity || '',
+          editHref: '/admin/blog/new',
+        },
+      });
+    } catch {
+      setAddedToBoardSlugs((prev) => ({ ...prev, [key]: false }));
     }
   };
 
@@ -686,15 +719,25 @@ export default function SeoHub() {
                         </button>
 
                         {!isOpen && (
-                          <Button
-                            variant="secondary"
-                            size="sm"
-                            icon={PenLine}
-                            className="self-end md:self-center"
-                            onClick={() => goToEditor(scanRecToSeoBrief(rec))}
-                          >
-                            Rédiger
-                          </Button>
+                          <div className="flex items-center gap-2 self-end md:self-center">
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              icon={addedToBoardSlugs[rec.suggested_slug || rec.keyword] ? Check : Bookmark}
+                              disabled={Boolean(addedToBoardSlugs[rec.suggested_slug || rec.keyword])}
+                              onClick={() => void addRecToBoard(rec, weekNum)}
+                            >
+                              {addedToBoardSlugs[rec.suggested_slug || rec.keyword] ? 'Au tableau' : 'Ajouter aux tâches'}
+                            </Button>
+                            <Button
+                              variant="secondary"
+                              size="sm"
+                              icon={PenLine}
+                              onClick={() => goToEditor(scanRecToSeoBrief(rec))}
+                            >
+                              Rédiger
+                            </Button>
+                          </div>
                         )}
                       </div>
 
@@ -743,9 +786,19 @@ export default function SeoHub() {
                               )}
                             </div>
 
-                            <Button variant="primary" icon={PenLine} onClick={() => goToEditor(scanRecToSeoBrief(rec))}>
-                              Rédiger cet article
-                            </Button>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                variant="secondary"
+                                icon={addedToBoardSlugs[rec.suggested_slug || rec.keyword] ? Check : Bookmark}
+                                disabled={Boolean(addedToBoardSlugs[rec.suggested_slug || rec.keyword])}
+                                onClick={() => void addRecToBoard(rec, weekNum)}
+                              >
+                                {addedToBoardSlugs[rec.suggested_slug || rec.keyword] ? 'Ajouté au tableau des tâches' : 'Ajouter au tableau des tâches'}
+                              </Button>
+                              <Button variant="primary" icon={PenLine} onClick={() => goToEditor(scanRecToSeoBrief(rec))}>
+                                Rédiger cet article
+                              </Button>
+                            </div>
                           </div>
                         </CardBody>
                       )}

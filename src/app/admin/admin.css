@@ -20,6 +20,17 @@
 .admin-shell {
   /* Hauteur de la barre d'onglets : lue par Fab, StickyActionBar et les pages. */
   --admin-tabbar-h: 0px;
+  font-family: var(--font-geist), var(--font-jakarta), var(--font-inter, Inter), system-ui, -apple-system, sans-serif;
+  font-feature-settings: 'ss01' on, 'cv11' on;
+  letter-spacing: -0.011em;
+}
+
+.admin-shell h1,
+.admin-shell h2,
+.admin-shell h3,
+.admin-shell h4 {
+  font-family: var(--font-jakarta), var(--font-geist), system-ui, -apple-system, sans-serif;
+  letter-spacing: -0.025em;
 }
 
 @media (max-width: 1023.98px) {
@@ -89,9 +100,9 @@
    (`:root:has(.admin-shell)`) pour atteindre aussi les fenêtres rendues hors
    de l'admin (portails). L'aperçu des pages (`.pb-page`) garde la palette du site. */
 :root:has(.admin-shell) {
-  --color-stone-50: #F5F5F2;
-  --color-stone-100: #EBEAE6;
-  --color-stone-200: #DEDCD6;
+  --color-stone-50: #F7F6F3;
+  --color-stone-100: #EFECE6;
+  --color-stone-200: #E4E1DA;
 }
 :root:has(.admin-shell) .pb-page {
   --color-stone-50: oklch(98.5% 0.001 106.423);
@@ -177,14 +188,9 @@
 @keyframes admin-reveal-x { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0 0 0 0); } }
 .admin-reveal-x { animation: admin-reveal-x 1.1s cubic-bezier(0.4, 0, 0.2, 1) 0.15s both; }
 
-/* ── Arrondis très légers : 4 px (2026-10-16) ───────────────────────────────
-   Tout ce qui porte une classe `rounded-*` (panneaux, boutons, champs,
-   badges, fenêtres) reçoit le même arrondi discret ; le reste garde ses angles
-   droits. Ce qui est rond par nature le reste (`rounded-full` : points d'état,
-   pastilles de couleur, avatars, interrupteurs). Non superposé : passe devant
-   les utilitaires Tailwind, mais pas devant un style en ligne — l'aperçu du
-   style du site (Réglages › Design) garde ses arrondis, comme `.pb-page`. */
-:root:has(.admin-shell) [class*='rounded']:not(.rounded-full):not(.rounded-none):not(:where(.pb-page, .pb-page *)) { border-radius: 4px; }
+/* ── Arrondis SaaS modernes (2026-11) ─────────────────────────────────────────
+   Les composants gardent leurs rayons Tailwind naturels (`rounded-xl`, `rounded-2xl`,
+   `rounded-lg`, `rounded-full`) pour une hiérarchie visuelle nette et moderne. */
 
 /* Rangées défilantes sans barre de défilement visible (pastilles, sous-navigation). */
 .hide-scrollbar { scrollbar-width: none; -ms-overflow-style: none; }
@@ -327,13 +333,8 @@
 }
 
 /* ── Style mobile « shadcn/ui » (Refero 0fd67ec5) — hors couleurs ───────────
-   Typographie Geist à interlettrage serré. Sous `lg` seulement ; aplats,
-   angles droits et gris sont communs au bureau (voir plus haut). */
+   Typographie Geist/Jakarta à interlettrage serré. */
 @media (max-width: 1023.98px) {
-  .admin-shell {
-    font-family: var(--font-geist), var(--font-inter, Inter), system-ui, -apple-system, sans-serif;
-    font-feature-settings: 'ss01' on, 'cv11' on;
-  }
   .admin-shell h1,
   .admin-shell h2,
   .admin-shell h3 {
@@ -342,11 +343,6 @@
     line-height: 1.2;
   }
   .admin-shell .uppercase { letter-spacing: 0.05em; }
-
-  /* Pas de dégradé décoratif, sauf les voiles posés sur les photos (style en ligne). */
-  .admin-shell [class*='shadow-lg'], .admin-shell [class*='shadow-md'] {
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
-  }
 
   /* Titres de page : plus grands et plus serrés, comme un titre « display » compact. */
   .admin-shell .admin-main h1 { font-size: 1.75rem; letter-spacing: -0.03em; }

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { BarChart2, Play, Workflow } from 'lucide-react';
+import { BarChart2, Play, Workflow, Kanban } from 'lucide-react';
 import {
   Badge, Button, Callout, Card, CardBody, CardFooter, CardHeader, EmptyState,
   FormMessage, LinkButton, PageHeader, Spinner, ToggleRow,
@@ -193,11 +193,16 @@ export default function AutopilotClient() {
   const header = (
     <PageHeader
       title="Pilote automatique"
-      description="Rédige un article de blog à partir des sujets en attente dans le Hub Mots-clés, puis le publie ou le dépose en brouillon, selon votre choix."
+      description="Rédige automatiquement vos articles SEO et prépare les posts réseaux sociaux associés selon votre rythme."
       actions={
-        <LinkButton href="/admin/seo" icon={BarChart2}>
-          Hub Mots-clés
-        </LinkButton>
+        <>
+          <LinkButton href="/admin/taches" variant="secondary" icon={Kanban}>
+            Tableau des tâches
+          </LinkButton>
+          <LinkButton href="/admin/seo" variant="secondary" icon={BarChart2}>
+            Idées & Mots-clés
+          </LinkButton>
+        </>
       }
     />
   );
@@ -226,19 +231,18 @@ export default function AutopilotClient() {
     <div className="space-y-6">
       {header}
 
-      {/* Aucune tâche planifiée n'appelle le pilote : on le dit plutôt que
-          d'annoncer une « prochaine publication » qui n'aura pas lieu. */}
       <Callout
-        tone="warning"
-        title="Les cycles ne partent pas encore tout seuls"
+        tone={enabled ? 'success' : 'info'}
+        title={enabled ? 'Pilote automatique branché et opérationnel' : 'Pilote automatique en pause'}
         actions={
-          <LinkButton href="/admin/automations" size="sm" icon={Workflow}>
-            Automatisations
+          <LinkButton href="/admin/taches" size="sm" icon={Kanban}>
+            Voir le tableau des tâches
           </LinkButton>
         }
       >
-        Pour l'instant, un article n'est rédigé que lorsque vous cliquez sur « Lancer un cycle maintenant ».
-        Pour une rédaction régulière, créez plutôt une automatisation « Rédiger un brouillon d'article ».
+        {enabled
+          ? 'Chaque cycle pioche une idée dans votre Tableau des tâches (ou dans le catalogue SEO de l’institut), rédige l’article complet et prépare automatiquement le brouillon pour vos réseaux sociaux.'
+          : 'Activez l’interrupteur ci-dessous pour que vos articles et publications soient préparés automatiquement chaque semaine.'}
       </Callout>
 
       <Card>

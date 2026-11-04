@@ -16,6 +16,8 @@ import { publishScheduledArticles } from './publishScheduled';
 import { SITE_CONFIG } from '../config/site';
 import { createJob } from './aiJobs';
 import { dispatchJob } from './aiJobDispatch';
+import { getAutopilotConfig, runAutopilotCycle } from './autopilotService';
+import { seoIdeas } from '../data/seoIdeas';
 import type { Automation } from '../types/automations';
 
 export type AutomationEvent =
@@ -119,13 +121,48 @@ async function actionGenerateArticle(admin: SupabaseClient, config: Record<strin
       .filter(Boolean) as string[],
   );
 
-  const next = candidates.find((row) => !busy.has(row.id));
+  let next = candidates.find((row) => !busy.has(row.id));
   if (!next) {
-    throw new Error(
-      busy.size > 0
-        ? 'Toutes les idées en file sont déjà en cours de rédaction.'
-        : "Aucune idée en file : ajoutez-en depuis l'espace SEO.",
-    );
+    if (busy.size > 0) {
+      throw new Error('Toutes les idées en file sont déjà en cours de rédaction.');
+    }
+    // Si aucune idée n'est en file dans `saved_ideas`, on en crée une automatiquement depuis le catalogue métier
+    const defaultTopics = [
+      {
+        suggestedTitle: 'Comment préparer sa peau aux changements de saison en institut ?',
+        keyword: 'soin visage institut changement de saison',
+        category: 'Conseils',
+        suggestedIntro: 'Les gestes essentiels et soins en cabine pour préserver l’éclat de la peau.',
+      },
+      {
+        suggestedTitle: 'Quels sont les bienfaits d’un soin visage professionnel en cabine ?',
+        keyword: 'bienfaits soin visage institut',
+        category: 'Prestations',
+        suggestedIntro: 'Diagnostic personnalisé, actifs professionnels et détente profonde.',
+      },
+    ];
+    const pool = seoIdeas.length > 0 ? seoIdeas : defaultTopics;
+    const fallback = pool[Math.floor(Math.random() * Math.min(10, pool.length))] || pool[0];
+    const { data: seeded } = await admin
+      .from('saved_ideas')
+      .insert({
+        type: 'article',
+        title: fallback.suggestedTitle,
+        data: {
+          keyword: fallback.keyword,
+          category: fallback.category,
+          angle: fallback.suggestedIntro,
+          status: 'en_cours',
+          boardCategory: 'blog',
+        },
+      })
+      .select('id, title, data')
+      .single();
+    if (seeded) {
+      next = seeded as { id: string; title: string; data: Record<string, unknown> };
+    } else {
+      throw new Error("Aucune idée en file : ajoutez-en depuis l'espace SEO.");
+    }
   }
 
   const jobId = await createJob('automation-article', { ideaId: next.id });
@@ -149,7 +186,7 @@ async function actionNewsletterDigest(admin: SupabaseClient) {
   const since = (last?.created_at as string | undefined)
     ?? new Date(Date.now() - 30 * 24 * 3600 * 1000).toISOString();
 
-  const { data: articles } = await admin
+  let { data: articles } = await admin
     .from('articles')
     .select('title, slug, meta_description, created_at')
     .eq('published', true)
@@ -157,8 +194,19 @@ async function actionNewsletterDigest(admin: SupabaseClient) {
     .order('created_at', { ascending: false })
     .limit(8);
 
+  if (!articles || articles.length === 0) {
+    // Repli intelligent : prendre les derniers articles publiés sur le site
+    const fallbackRes = await admin
+      .from('articles')
+      .select('title, slug, meta_description, created_at')
+      .eq('published', true)
+      .order('created_at', { ascending: false })
+      .limit(4);
+    articles = fallbackRes.data ?? [];
+  }
+
   const rows = (articles ?? []) as { title: string; slug: string; meta_description: string | null }[];
-  if (rows.length === 0) throw new Error('Aucun article publié depuis la dernière campagne.');
+  if (rows.length === 0) throw new Error('Aucun article publié sur le site pour préparer la newsletter.');
 
   const items = rows
     .map(
@@ -326,7 +374,7 @@ export function isDue(automation: Automation, now = new Date()): boolean {
   return new Date(automation.last_run_at).getTime() < occurrence.getTime();
 }
 
-/** Exécute toutes les automatisations planifiées dont l'échéance est passée. */
+/** Exécute toutes les automatisations planifiées dont l'échéance est passée (+ le Pilote automatique s'il est activé). */
 export async function runDueAutomations(origin: string) {
   const admin = getSupabaseAdmin();
   if (!admin) return { ran: 0, results: [] as Record<string, unknown>[] };
@@ -343,7 +391,19 @@ export async function runDueAutomations(origin: string) {
     const outcome = await runAutomation(automation, 'schedule', origin);
     results.push({ id: automation.id, name: automation.name, ...outcome });
   }
-  return { ran: due.length, results };
+
+  // Vérifier également si le Pilote automatique est activé et arrivé à échéance
+  try {
+    const autopilot = await getAutopilotConfig();
+    if (autopilot.enabled && autopilot.nextRunAt && new Date(autopilot.nextRunAt).getTime() <= Date.now()) {
+      const cycleResult = await runAutopilotCycle(origin);
+      results.push({ id: 'autopilot', name: 'Pilote automatique SEO', ...cycleResult });
+    }
+  } catch (err) {
+    console.error('[automations] Erreur pilote automatique:', err);
+  }
+
+  return { ran: results.length, results };
 }
 
 /**

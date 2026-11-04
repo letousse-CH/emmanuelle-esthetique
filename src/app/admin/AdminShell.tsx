@@ -236,6 +236,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
   React.useEffect(() => { setOpenGroup(activeGroup); }, [activeGroup, pathname]);
 
   const quickCreate = [
+    { label: 'Tâche ou idée', href: '/admin/taches?new=1', icon: Layers },
     ...(moduleFlags.blog ? [{ label: 'Article', href: '/admin/blog/new', icon: FileText }] : []),
     { label: 'Page', href: '/admin/pages/new', icon: Layers },
     ...(moduleFlags.events ? [{ label: 'Événement', href: '/admin/events/new', icon: CalendarDays }] : []),
@@ -383,33 +384,33 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         aria-label="Navigation principale"
         className={`hidden lg:flex lg:sticky lg:top-0 lg:h-screen ${
           collapsed ? 'lg:w-[68px]' : 'lg:w-64'
-        } shrink-0 bg-stone-50 flex-col transition-[width] duration-200 ease-out`}
+        } shrink-0 bg-white border-r border-stone-200/80 flex-col transition-[width] duration-200 ease-out`}
       >
         {/* Marque */}
-        <div className={`h-16 flex items-center shrink-0 ${collapsed ? 'lg:justify-center px-4 lg:px-0' : 'px-5'}`}>
+        <div className={`h-16 flex items-center shrink-0 border-b border-stone-100 ${collapsed ? 'lg:justify-center px-4 lg:px-0' : 'px-5'}`}>
           <Link
             href="/admin"
-            className="flex items-center gap-3 min-w-0 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="flex items-center gap-3 min-w-0 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
           >
-            <span className="size-8 rounded-lg bg-accent text-accent-fg grid place-items-center text-[13px] font-semibold shrink-0">
+            <span className="size-8 rounded-xl bg-accent text-accent-fg shadow-xs grid place-items-center text-[13px] font-bold shrink-0">
               {(siteName || 'S').charAt(0).toUpperCase()}
             </span>
             <span className={`min-w-0 ${collapsed ? 'lg:hidden' : ''}`}>
-              <span className="block text-[15px] font-semibold text-stone-950 truncate tracking-tight">
+              <span className="block text-[14.5px] font-bold text-stone-950 truncate tracking-tight">
                 {siteName || 'Administration'}
               </span>
-              <span className="block text-[13px] text-stone-600">Administration</span>
+              <span className="block text-[12px] font-medium text-stone-500">Espace Fondateur</span>
             </span>
           </Link>
         </div>
 
         {/* Navigation */}
-        <nav aria-label="Rubriques de l'administration" className="flex-1 overflow-y-auto px-3 pb-4 pt-1 space-y-0.5">
+        <nav aria-label="Rubriques de l'administration" className="flex-1 overflow-y-auto px-3 pb-4 pt-3 space-y-0.5">
           {navGroups.map(navGroup)}
         </nav>
 
         {/* Pied de barre */}
-        <div className="px-3 py-3 space-y-0.5 border-t border-stone-200">
+        <div className="px-3 py-3 space-y-0.5 border-t border-stone-100">
           {navLink(settingsItem)}
           <button
             onClick={handleLogout}
@@ -437,7 +438,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
       </aside>
 
       {/* Zone principale */}
-      <div className="flex-1 min-w-0 flex flex-col bg-white">
+      <div className="flex-1 min-w-0 flex flex-col bg-[#F7F6F3]">
         {/* En-tête mobile (+ sous-navigation de la caisse) : collé en haut */}
         <div className="sticky top-0 z-30 lg:hidden">
           <MobileHeader pathname={pathname} title={pageTitle} siteUrl="/" />
@@ -445,7 +446,7 @@ export default function AdminShell({ children }: { children: React.ReactNode }) 
         </div>
 
         {/* Barre du haut — ordinateur */}
-        <header className="hidden lg:flex h-16 bg-white/95 backdrop-blur border-b border-stone-200 items-center gap-3 px-4 sm:px-6 lg:px-10 shrink-0 sticky top-0 z-20">
+        <header className="hidden lg:flex h-16 bg-white/90 backdrop-blur-md border-b border-stone-200/80 items-center gap-3 px-4 sm:px-6 lg:px-10 shrink-0 sticky top-0 z-20">
           <div className="min-w-0 flex items-baseline gap-2">
             {currentGroup && <span className="hidden sm:inline text-[16px] text-stone-600">{currentGroup}</span>}
             {currentGroup && <span className="hidden sm:inline text-[16px] text-stone-400">/</span>}

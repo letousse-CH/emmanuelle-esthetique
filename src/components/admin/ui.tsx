@@ -32,15 +32,15 @@ type ButtonVariant = 'primary' | 'secondary' | 'ghost' | 'danger';
 type ButtonSize = 'sm' | 'md';
 
 const BUTTON_BASE =
-  'inline-flex items-center justify-center gap-2 rounded-lg font-semibold whitespace-nowrap transition-colors duration-150 ' +
+  'inline-flex items-center justify-center gap-2 rounded-xl font-semibold whitespace-nowrap transition-all duration-150 ' +
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2 ' +
   'disabled:opacity-45 disabled:pointer-events-none cursor-pointer';
 
 const BUTTON_VARIANT: Record<ButtonVariant, string> = {
-  primary: 'bg-accent text-accent-fg hover:bg-accent-hover border border-transparent',
-  secondary: 'bg-stone-100 text-stone-900 border border-transparent hover:bg-stone-200',
-  ghost: 'text-stone-800 hover:bg-stone-100 hover:text-stone-950',
-  danger: 'bg-red-50 text-red-700 border border-transparent hover:bg-red-100',
+  primary: 'bg-accent text-accent-fg hover:bg-accent-hover border border-transparent shadow-[0_1px_2px_rgba(28,25,23,0.1)]',
+  secondary: 'bg-white text-stone-800 border border-stone-200/90 shadow-[0_1px_2px_rgba(28,25,23,0.04)] hover:bg-stone-50 hover:border-stone-300 hover:text-stone-950',
+  ghost: 'text-stone-700 hover:bg-stone-100/80 hover:text-stone-950',
+  danger: 'bg-red-50 text-red-700 border border-red-200/60 hover:bg-red-100',
 };
 
 const BUTTON_SIZE: Record<ButtonSize, string> = {
@@ -116,18 +116,18 @@ export function PageHeader({
   return (
     // Sous `lg`, l'en-tête mobile affiche déjà le titre : le <h1> reste pour les
     // lecteurs d'écran mais n'est plus répété à l'écran.
-    <header className={description || actions || (breadcrumb && breadcrumb.length > 0) ? 'mb-6 lg:mb-10' : 'lg:mb-10'}>
+    <header className={description || actions || (breadcrumb && breadcrumb.length > 0) ? 'mb-6 lg:mb-8' : 'lg:mb-8'}>
       {breadcrumb && breadcrumb.length > 0 && (
-        <nav aria-label="Fil d'Ariane" className="mb-2 flex items-center gap-1 text-[13px] text-stone-600">
+        <nav aria-label="Fil d'Ariane" className="mb-2 flex items-center gap-1.5 text-[13px] font-medium text-stone-500">
           {breadcrumb.map((crumb, i) => (
             <React.Fragment key={`${crumb.label}-${i}`}>
-              {i > 0 && <ChevronRight size={13} className="text-stone-600" />}
+              {i > 0 && <ChevronRight size={13} className="text-stone-400" />}
               {crumb.href ? (
                 <Link href={crumb.href} className="hover:text-stone-900 transition-colors">
                   {crumb.label}
                 </Link>
               ) : (
-                <span className="text-stone-700">{crumb.label}</span>
+                <span className="text-stone-800 font-semibold">{crumb.label}</span>
               )}
             </React.Fragment>
           ))}
@@ -135,10 +135,10 @@ export function PageHeader({
       )}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="min-w-0 max-w-3xl">
-          <h1 className="sr-only text-[28px] font-semibold tracking-tight text-stone-950 leading-tight lg:not-sr-only">{title}</h1>
-          {description && <p className="mt-2 text-[15px] leading-relaxed text-stone-700">{description}</p>}
+          <h1 className="sr-only text-[26px] lg:text-[30px] font-bold tracking-tight text-stone-950 leading-tight lg:not-sr-only">{title}</h1>
+          {description && <p className="mt-1.5 text-[14.5px] leading-relaxed text-stone-600">{description}</p>}
         </div>
-        {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
+        {actions && <div className="flex shrink-0 flex-wrap items-center gap-2.5">{actions}</div>}
       </div>
     </header>
   );
@@ -155,7 +155,7 @@ export function Card({
   return (
     <Tag
       {...props}
-      className={`rounded-xl bg-stone-50 ${className}`}
+      className={`rounded-2xl bg-white border border-stone-200/80 shadow-[0_1px_3px_rgba(28,25,23,0.04)] ${className}`}
     >
       {children}
     </Tag>
@@ -172,10 +172,10 @@ export function CardHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-3 px-4 pt-4 sm:px-6 sm:pt-6">
+    <div className="flex flex-wrap items-start justify-between gap-3 px-5 pt-5 sm:px-6 sm:pt-6">
       <div className="min-w-0">
-        <h2 className="text-[18px] font-semibold text-stone-950 tracking-tight">{title}</h2>
-        {description && <p className="mt-1 text-[14px] leading-relaxed text-stone-600">{description}</p>}
+        <h2 className="text-[17px] font-bold text-stone-950 tracking-tight leading-snug">{title}</h2>
+        {description && <p className="mt-1 text-[13.5px] leading-relaxed text-stone-600">{description}</p>}
       </div>
       {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
     </div>
@@ -183,7 +183,7 @@ export function CardHeader({
 }
 
 export function CardBody({ children, className = '' }: { children: React.ReactNode; className?: string }) {
-  return <div className={`px-4 py-4 sm:px-6 sm:py-6 ${className}`}>{children}</div>;
+  return <div className={`px-5 py-5 sm:px-6 sm:py-6 ${className}`}>{children}</div>;
 }
 
 /** Pied de carte : c'est là, et nulle part ailleurs, que se valide un bloc. */
@@ -195,7 +195,7 @@ export function CardFooter({
   hint?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 px-4 pb-4 pt-2 sm:px-6 sm:pb-6">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 bg-stone-50/60 px-5 py-3.5 sm:px-6 sm:py-4 rounded-b-2xl">
       <div className="min-w-0 text-[13px] text-stone-600">{hint}</div>
       <div className="flex shrink-0 items-center gap-2">{children}</div>
     </div>
@@ -374,11 +374,11 @@ export function Callout({
 }
 
 const BADGE: Record<Tone | 'neutral', string> = {
-  neutral: 'bg-stone-100 text-stone-700',
-  info: 'bg-accent-soft text-accent',
-  success: 'bg-emerald-50 text-emerald-800',
-  warning: 'bg-warm-soft text-warm-ink',
-  danger: 'bg-red-50 text-red-800',
+  neutral: 'bg-stone-100 text-stone-700 ring-stone-200/80',
+  info: 'bg-accent-soft text-accent ring-accent/20',
+  success: 'bg-emerald-50 text-emerald-800 ring-emerald-200/80',
+  warning: 'bg-warm-soft text-warm-ink ring-warm/30',
+  danger: 'bg-red-50 text-red-800 ring-red-200/80',
 };
 
 export function Badge({
@@ -390,9 +390,9 @@ export function Badge({
 }) {
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded px-2 py-0.5 text-[12px] font-medium tracking-tight ${BADGE[tone]}`}
+      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[12px] font-semibold tracking-tight ring-1 ring-inset ${BADGE[tone]}`}
     >
-      <span className="size-1.5 rounded-full bg-current opacity-75" />
+      <span className="size-1.5 rounded-full bg-current opacity-80" />
       {children}
     </span>
   );
@@ -410,14 +410,14 @@ export function EmptyState({
   action?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-center justify-center rounded-xl bg-stone-50 px-6 py-16 text-center">
+    <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-stone-200 bg-stone-50/50 px-6 py-14 text-center">
       {Icon && (
-        <span className="mb-4 grid size-12 place-items-center rounded-xl bg-white text-stone-600">
+        <span className="mb-4 grid size-12 place-items-center rounded-2xl bg-white border border-stone-200/80 shadow-xs text-stone-600">
           <Icon size={22} />
         </span>
       )}
-      <p className="text-[15px] font-semibold text-stone-900">{title}</p>
-      {description && <p className="mt-1.5 max-w-md text-[13px] leading-relaxed text-stone-600">{description}</p>}
+      <p className="text-[15px] font-bold text-stone-900">{title}</p>
+      {description && <p className="mt-1.5 max-w-md text-[13.5px] leading-relaxed text-stone-600">{description}</p>}
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -630,7 +630,7 @@ export function SubNav({
   const pathname = usePathname();
   return (
     <nav aria-label={label} className="max-w-full overflow-x-auto hide-scrollbar">
-      <div className="inline-flex gap-1 rounded-xl bg-stone-100 p-1">
+      <div className="inline-flex gap-1 rounded-xl bg-stone-100/90 border border-stone-200/70 p-1">
         {items.map((item) => {
           const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
           return (
@@ -638,8 +638,8 @@ export function SubNav({
               key={item.href}
               href={item.href}
               aria-current={active ? 'page' : undefined}
-              className={`flex h-11 lg:h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[14px] transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
-                active ? 'bg-stone-900 font-semibold text-white' : 'font-medium text-stone-700 hover:text-stone-950'
+              className={`flex h-11 lg:h-9 shrink-0 items-center gap-2 rounded-lg px-3.5 text-[13.5px] transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
+                active ? 'bg-white font-semibold text-stone-950 shadow-[0_1px_2px_rgba(28,25,23,0.08)]' : 'font-medium text-stone-600 hover:text-stone-950'
               }`}
             >
               {item.icon && <item.icon size={15} aria-hidden="true" />}
@@ -681,7 +681,7 @@ export function Tabs({
 }) {
   return (
     <div className="max-w-full">
-      <div role="tablist" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-lg bg-stone-100 p-1">
+      <div role="tablist" aria-label={label} className="inline-flex flex-wrap gap-1 rounded-xl bg-stone-100/90 border border-stone-200/70 p-1">
         {items.map((item) => {
           const isActive = item.id === active;
           return (
@@ -691,11 +691,11 @@ export function Tabs({
               role="tab"
               aria-selected={isActive}
               onClick={() => onChange(item.id)}
-              className={`flex items-center gap-2 rounded-md px-3.5 h-11 lg:h-9 text-[14px] transition-colors cursor-pointer
+              className={`flex items-center gap-2 rounded-lg px-3.5 h-11 lg:h-9 text-[13.5px] transition-all cursor-pointer
                 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 ${
                   isActive
-                    ? 'bg-stone-900 text-white font-semibold'
-                    : 'text-stone-700 font-medium hover:text-stone-950'
+                    ? 'bg-white text-stone-950 font-semibold shadow-[0_1px_2px_rgba(28,25,23,0.08)]'
+                    : 'text-stone-600 font-medium hover:text-stone-950'
                 }`}
             >
               {item.icon && <item.icon size={15} />}

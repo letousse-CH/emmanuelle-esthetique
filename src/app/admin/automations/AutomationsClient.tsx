@@ -127,6 +127,40 @@ export default function AutomationsClient() {
     [items],
   );
 
+  // Bascule 1-clic pour les automatisations essentielles (sans formulaire technique)
+  async function handleQuickRecipeToggle(recipe: AutomationRecipe, enable: boolean) {
+    setMessage(null);
+    const existing = items.find(
+      (it) => it.action_type === recipe.action_type && it.trigger_type === recipe.trigger_type,
+    );
+    setBusy(recipe.id);
+    try {
+      if (existing) {
+        const res = await toggleAutomation(existing.id, enable);
+        if (!res.success) throw new Error(res.error || 'Modification impossible.');
+      } else if (enable) {
+        const res = await saveAutomation({
+          name: recipe.name,
+          trigger_type: recipe.trigger_type,
+          trigger_config: recipe.trigger_config,
+          action_type: recipe.action_type,
+          action_config: recipe.action_config,
+          enabled: true,
+        });
+        if (!res.success) throw new Error(res.error || 'Activation impossible.');
+      }
+      setMessage({
+        type: 'success',
+        text: enable ? `« ${recipe.name} » est maintenant active.` : `« ${recipe.name} » est mise en pause.`,
+      });
+      await load();
+    } catch (err: any) {
+      setMessage({ type: 'error', text: err?.message || 'Erreur lors du changement.' });
+    } finally {
+      setBusy(null);
+    }
+  }
+
   async function handleSave() {
     if (!draft) return;
     if (!draft.name.trim()) {
@@ -226,15 +260,61 @@ export default function AutomationsClient() {
 
   return (
     <div className="space-y-6">
-      {/* ── Comment ça marche ─────────────────────────────────────────── */}
-      <Callout tone="info" title="Une automatisation, c'est une phrase en deux temps.">
-        <p className="mt-1">
-          <strong>Quand</strong> quelque chose arrive (une date, une demande, une vente),{' '}
-          <strong>alors</strong> le site fait une action à votre place. Les actions qui rédigent du
-          contenu déposent un brouillon à relire. Celles qui envoient un e-mail, appellent un
-          webhook ou publient les articles programmés agissent directement.
-        </p>
-      </Callout>
+      {/* ── Automatisations essentielles en 1 clic (Zéro jargon) ───────── */}
+      <Card>
+        <CardHeader
+          title="Automatisations essentielles en 1 clic"
+          description="Activez ou mettez en pause vos assistants automatiques d’un simple clic, sans aucun réglage technique."
+        />
+        <CardBody className="divide-y divide-stone-100">
+          {AUTOMATION_RECIPES.filter((r) => r.action_type !== 'email' && r.action_type !== 'webhook').map((recipe) => {
+            const match = items.find(
+              (it) => it.action_type === recipe.action_type && it.trigger_type === recipe.trigger_type,
+            );
+            const isEnabled = Boolean(match?.enabled);
+            const isBusy = busy === recipe.id || (match && busy === match.id);
+            return (
+              <div key={recipe.id} className="flex flex-wrap items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="text-[15px] font-bold text-stone-950">{recipe.name}</p>
+                    {isEnabled ? (
+                      <Badge tone="success">Active</Badge>
+                    ) : (
+                      <Badge tone="neutral">En pause</Badge>
+                    )}
+                    {match?.last_status === 'success' && (
+                      <span className="text-[12px] font-medium text-emerald-700">
+                        · Dernier passage réussi
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-1 text-[13.5px] leading-relaxed text-stone-600">{recipe.summary}</p>
+                </div>
+                <div className="flex items-center gap-3 shrink-0">
+                  {match && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      icon={Play}
+                      loading={Boolean(isBusy)}
+                      onClick={() => void handleRun(match)}
+                    >
+                      Lancer maintenant
+                    </Button>
+                  )}
+                  <Toggle
+                    checked={isEnabled}
+                    disabled={Boolean(isBusy)}
+                    onChange={(next) => void handleQuickRecipeToggle(recipe, next)}
+                    label={recipe.name}
+                  />
+                </div>
+              </div>
+            );
+          })}
+        </CardBody>
+      </Card>
 
       {message && (
         <div className="flex items-center justify-between gap-4">

@@ -2,7 +2,8 @@ import { supabase } from './supabase';
 import { getSupabaseAdmin } from '../utils/supabaseAdmin';
 import { getAutomaticArticleImages, injectInlineImagesIntoContent } from '../utils/articleImages';
 import { getSettingsServer } from './settingsServer';
-import { internalHeaders } from '../utils/apiAuth';
+import { generateBlogPost } from './aiTasks/blogPost';
+import { seoIdeas } from '../data/seoIdeas';
 
 export interface AutopilotConfig {
   enabled: boolean;
@@ -81,41 +82,82 @@ export async function runAutopilotCycle(
   const dbClient = getSupabaseAdmin() || supabase;
 
   try {
-    // 1. Chercher le meilleur mot-clé / sujet dans la table 'seo_clusters' ou 'saved_ideas'
-    let { data: clusters } = await dbClient
+    // 1. Chercher le meilleur mot-clé / sujet dans 'seo_clusters', puis 'saved_ideas', puis le catalogue SEO
+    const { data: clusters } = await dbClient
       .from('seo_clusters')
-      .select('id, focus_keyword, suggested_title, suggested_slug, opportunity, rel_bridge')
+      .select('id, focus_keyword, suggested_title, suggested_slug, suggested_intro, opportunity')
       .order('created_at', { ascending: false })
       .limit(1);
 
-    let selectedKeyword = 'développement d\'activité';
-    let selectedTitle = 'Les 5 leviers indispensables pour développer votre activité en 2026';
-    let selectedSlug = 'leviers-indispensables-developpement-2026';
-    let selectedIntro = 'Découvrez les stratégies concrètes pour capturer l\'attention de vos prospects.';
+    let selectedKeyword = '';
+    let selectedTitle = '';
+    let selectedSlug = '';
+    let selectedIntro = '';
     let clusterIdToClean: string | null = null;
+    let savedIdeaIdToClean: string | null = null;
 
     if (clusters && clusters.length > 0) {
       const top = clusters[0];
-      selectedKeyword = top.focus_keyword || selectedKeyword;
-      selectedTitle = top.suggested_title || selectedTitle;
-      selectedSlug = top.suggested_slug || selectedSlug;
-      selectedIntro = top.rel_bridge || top.opportunity || selectedIntro;
+      selectedKeyword = top.focus_keyword || top.suggested_title || 'soin esthétique';
+      selectedTitle = top.suggested_title || top.focus_keyword;
+      selectedSlug = top.suggested_slug || '';
+      selectedIntro = top.suggested_intro || top.opportunity || '';
       clusterIdToClean = top.id;
     } else {
-      // Si la liste de mots-clés est épuisée, relancer un scan automatique
-      try {
-        if (origin) {
-          await fetch(`${origin}/api/keyword-scan`, { method: 'POST', headers: internalHeaders() });
-        }
-      } catch (scanErr) {
-        console.warn('[AutopilotEngine] Automatic scan trigger:', scanErr);
+      const { data: savedRows } = await dbClient
+        .from('saved_ideas')
+        .select('id, title, data')
+        .eq('type', 'article')
+        .order('created_at', { ascending: true })
+        .limit(10);
+
+      const pendingIdea = (savedRows ?? []).find((r: any) => {
+        const st = r.data?.status;
+        return !st || st === 'idee' || st === 'en_cours';
+      });
+
+      if (pendingIdea) {
+        selectedTitle = pendingIdea.title;
+        selectedKeyword = pendingIdea.data?.keyword || pendingIdea.title;
+        selectedIntro = pendingIdea.data?.subtitle || pendingIdea.data?.angle || '';
+        savedIdeaIdToClean = pendingIdea.id;
+      } else {
+        // Sélection automatique depuis le catalogue métier ou les prestations de l'institut
+        const { data: existingArticles } = await dbClient.from('articles').select('title').limit(100);
+        const existingTitles = new Set((existingArticles ?? []).map((a: any) => (a.title || '').toLowerCase().trim()));
+        const defaultTopics = [
+          {
+            suggestedTitle: 'Comment préparer sa peau aux changements de saison en institut ?',
+            keyword: 'soin visage institut changement de saison',
+            suggestedIntro: 'Découvrez les gestes essentiels et les soins professionnels en cabine pour préserver l’éclat de votre peau toute l’année.',
+          },
+          {
+            suggestedTitle: 'Quels sont les bienfaits d’un soin du visage professionnel en cabine ?',
+            keyword: 'bienfaits soin visage en institut',
+            suggestedIntro: 'Pourquoi un soin en institut va bien plus loin qu’une routine à la maison : diagnostic, actifs ciblés et détente profonde.',
+          },
+          {
+            suggestedTitle: 'Comment prolonger l’éclat d’un soin esthétique chez soi ?',
+            keyword: 'entretenir sa peau après soin institut',
+            suggestedIntro: 'Nos conseils pratiques en sortie de cabine pour faire durer les résultats de votre soin jour après jour.',
+          },
+        ];
+        const pool = seoIdeas.length > 0 ? seoIdeas : defaultTopics;
+        const fallbackIdea =
+          pool.find((idea) => !existingTitles.has(idea.suggestedTitle.toLowerCase().trim())) || pool[0];
+        selectedTitle = fallbackIdea.suggestedTitle;
+        selectedKeyword = fallbackIdea.keyword;
+        selectedIntro = fallbackIdea.suggestedIntro || '';
       }
-      // Pas de sujet en attente : on s'arrête. Le sujet de repli (« développement
-      // d'activité ») n'a rien à voir avec le site et aurait été publié tel quel.
-      return {
-        ok: false,
-        error: "Aucun sujet en attente dans le Hub Mots-clés. Ajoutez-en un depuis l'écran SEO, puis relancez le cycle. Aucun article n'a été créé.",
-      };
+    }
+
+    if (!selectedSlug) {
+      selectedSlug = selectedTitle
+        .toLowerCase()
+        .normalize('NFD')
+        .replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
     }
 
     const autopilotConfig = await getAutopilotConfig();
@@ -124,60 +166,31 @@ export async function runAutopilotCycle(
     // 2. Obtenir l'illustration HD automatique (Couverture + 2 images d'illustration)
     const autoImages = getAutomaticArticleImages(selectedTitle);
 
-    // 3. Rédiger l'article long-form et générer l'ensemble des balises SEO (meta_title, meta_description, meta_keywords)
+    // 3. Rédiger l'article long-form et générer l'ensemble des balises SEO
     let articleHtml = '';
     let metaTitle = selectedTitle;
-    let metaDescription = selectedIntro;
+    let metaDescription = selectedIntro || selectedTitle;
     let metaKeywords = selectedKeyword;
     let category = 'Conseils';
     let aiFailure = '';
 
     try {
-      const aiRes = await fetch(`${origin || ''}/api/admin/generate-blog-post`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...internalHeaders() },
-        body: JSON.stringify({ title: selectedTitle, keyword: selectedKeyword }),
-      });
-      if (aiRes.ok) {
-        const data = await aiRes.json();
-        articleHtml = data.content || '';
-        if (data.meta_title) metaTitle = data.meta_title;
-        if (data.meta_description) metaDescription = data.meta_description;
-        if (data.meta_keywords) metaKeywords = data.meta_keywords;
-        if (data.category) category = data.category;
-        if (data.suggested_slug) selectedSlug = data.suggested_slug;
-      } else {
-        const detail = await aiRes.json().catch(() => null);
-        aiFailure = aiRes.status === 502 || aiRes.status === 504
-          ? 'le service IA a mis trop de temps à répondre'
-          : detail?.error || `erreur ${aiRes.status}`;
-      }
-    } catch {
-      aiFailure = 'le service IA est injoignable';
+      const data = await generateBlogPost({ title: selectedTitle, keyword: selectedKeyword }, 'quick');
+      articleHtml = data.content || '';
+      if (data.meta_title) metaTitle = data.meta_title;
+      if (data.meta_description) metaDescription = data.meta_description;
+      if (data.meta_keywords) metaKeywords = data.meta_keywords;
+      if (data.category) category = data.category;
+      if (data.suggested_slug) selectedSlug = data.suggested_slug;
+    } catch (err: any) {
+      aiFailure = err?.message || 'le service IA est indisponible';
     }
 
     if (!articleHtml) {
-      // Le texte générique ci-dessous était publié quand la rédaction IA
-      // échouait. On s'arrête désormais : rien n'est créé, le sujet reste en file.
       return {
         ok: false,
-        error: `La rédaction de l'article n'a pas abouti (${aiFailure || 'réponse vide du service IA'}). Aucun article n'a été créé ; le sujet reste en attente. Réessayez dans quelques minutes.`,
+        error: `La rédaction de l'article n'a pas abouti (${aiFailure || 'réponse vide du service IA'}). Aucun article n'a été créé ; le sujet reste en attente.`,
       };
-    }
-
-    if (!articleHtml) {
-      articleHtml = `<p class="lead">${selectedIntro}</p>
-<h2>Pourquoi ${selectedKeyword} est un levier de croissance stratégique</h2>
-<p>Dans un environnement numérique en perpétuelle évolution, optimiser votre visibilité sur <strong>${selectedKeyword}</strong> constitue un facteur clé de différenciation pour votre entreprise.</p>
-<h2>Les 3 piliers à mettre en œuvre</h2>
-<p>Voici la méthode recommandée pour capturer l'attention de vos prospects qualifiés :</p>
-<ul>
-  <li><strong>1. Positionnement clair :</strong> Mettez en avant votre expertise unique et vos garanties.</li>
-  <li><strong>2. Contenu à haute valeur :</strong> Répondez aux questions fréquentes de vos clients.</li>
-  <li><strong>3. Tunnel de conversion fluide :</strong> Facilitez la prise de rendez-vous et la demande de devis.</li>
-</ul>
-<h2>Conclusion & Prochaines Étapes</h2>
-<p>En appliquant ces principes, vous construisez une présence en ligne solide et durable. Notre équipe reste à votre disposition pour vous accompagner !</p>`;
     }
 
     const finalHtmlContent = injectInlineImagesIntoContent(articleHtml, autoImages.inlineImages, selectedTitle);
@@ -193,31 +206,39 @@ export async function runAutopilotCycle(
         content: finalHtmlContent,
         category: category,
         cover_image: autoImages.coverImage,
-        // En mode « validation », l'article reste en brouillon à relire.
         published: publishDirectly,
       },
-    ]).select('id').single();
+    ]).select('id, slug').single();
 
     if (artErr) throw new Error(artErr.message);
 
-    // 5. Nettoyer le mot-clé consommé si nécessaire
+    // 5. Nettoyer le sujet consommé
     if (clusterIdToClean) {
       await dbClient.from('seo_clusters').delete().eq('id', clusterIdToClean);
     }
+    if (savedIdeaIdToClean) {
+      await dbClient.from('saved_ideas').delete().eq('id', savedIdeaIdToClean);
+    }
 
-    // 6. Publier sur les canaux sociaux (seulement si l'article est en ligne)
-    if (publishDirectly) try {
-      await fetch(`${origin || ''}/api/admin/social-publish`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...internalHeaders() },
-        body: JSON.stringify({
-          platform: 'all',
-          title: `Lot Hebdomadaire - ${selectedTitle}`,
-          caption: `💡 NOUVEL ARTICLE : ${selectedTitle}\n\nRetrouvez nos conseils exclusifs sur le blog !\n\n👉 En savoir plus sur notre site !`,
-          imageUrl: autoImages.coverImage,
-        }),
+    // 6. Créer automatiquement la publication réseaux sociaux associée dans `social_posts`
+    try {
+      await dbClient.from('social_posts').insert({
+        status: 'draft',
+        kind: 'post',
+        platforms: ['instagram', 'facebook'],
+        source_kind: 'article',
+        source_ref: String(createdArticle?.id || ''),
+        eyebrow: 'Nouvel article sur le blog',
+        headline: selectedTitle,
+        caption: `✨ ${selectedTitle}\n\n${metaDescription}\n\n👉 Découvrez l’article complet sur notre site.`,
+        hashtags: `#esthetique #bienetre #soinvisage #conseilsbeaute`,
+        photo_url: autoImages.coverImage,
+        link_url: createdArticle?.slug ? `/blog/${createdArticle.slug}` : '/blog',
+        visual_template: 'edito',
       });
-    } catch { /* ignore non critical */ }
+    } catch {
+      /* ignore non-critical social draft error */
+    }
 
     // 7. Mettre à jour la date de dernière exécution et prochaine exécution
     const nextDate = calculateNextRunDate(autopilotConfig.frequency);

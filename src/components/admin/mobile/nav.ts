@@ -43,6 +43,7 @@ import {
   Search,
   MailCheck,
   Eye,
+  Kanban,
 } from 'lucide-react';
 import type { ModuleFlags } from '../../../config/moduleFlags';
 
@@ -78,6 +79,7 @@ export function isUnder(pathname: string, base: string) {
 
 const I = {
   dashboard: { name: 'Tableau de bord', path: '/admin', icon: LayoutDashboard, exact: true },
+  taches: { name: 'Tableau des tâches', path: '/admin/taches', icon: Kanban },
   reservations: { name: 'Réservations', path: '/admin/reservations', icon: CalendarDays },
   offres: { name: 'Offre du moment', path: '/admin/offres', icon: BadgePercent },
   pages: { name: 'Pages', path: '/admin/pages', icon: Files },
@@ -124,7 +126,7 @@ export function buildNavGroups(flags: ModuleFlags, toCallCount = 0): NavGroup[] 
   const groups: NavGroup[] = [
     {
       id: 'quotidien',
-      items: [I.dashboard, { ...I.reservations, badge: toCallCount }, ...(flags.caisse ? [I.caisse] : [])],
+      items: [I.dashboard, I.taches, { ...I.reservations, badge: toCallCount }, ...(flags.caisse ? [I.caisse] : [])],
     },
     ...(flags.caisse
       ? [
@@ -228,6 +230,7 @@ export function buildPlusGroups(flags: ModuleFlags, toCallCount = 0): PlusGroup[
           {
             label: 'Au quotidien',
             entries: [
+              entry(I.taches, { description: 'Idées, en cours, programmées, publiées' }),
               entry(I.caisse, { description: 'Nouvelle vente' }),
               entry(I.journal, { description: 'Les ventes passées' }),
               entry(I.bons, { name: 'Bons cadeaux', description: 'Vendre et utiliser' }),
@@ -257,6 +260,7 @@ export function buildPlusGroups(flags: ModuleFlags, toCallCount = 0): PlusGroup[
           {
             label: 'Au quotidien',
             entries: [
+              entry(I.taches, { description: 'Idées, en cours, programmées, publiées' }),
               entry(I.reservations, { name: 'Agenda', description: 'Rendez-vous et demandes', badge: toCallCount }),
               entry(I.offres, { description: 'Site et réservation' }),
             ],
@@ -341,6 +345,7 @@ const ROOTS = new Set(['/admin', '/admin/reservations', '/admin/caisse', '/admin
 
 const TITLES: [string, string][] = [
   ['/admin', 'Accueil'],
+  ['/admin/taches', 'Tableau des tâches'],
   ['/admin/plus', 'Plus'],
   ['/admin/reservations', 'Agenda'],
   ['/admin/caisse', 'Caisse'],

@@ -7,12 +7,12 @@ import 'react-quill-new/dist/quill.snow.css';
 
 const ReactQuill = dynamic(() => import('react-quill-new'), { ssr: false }) as any;
 import { supabase } from '../../../services/supabase';
-import { Send, Eye, EyeOff, Users } from 'lucide-react';
-import { Button, Callout, Card, CardBody, CardHeader, Field, Input, PageHeader } from '../../../components/admin/ui';
+import { Send, Eye, EyeOff, Users, Sparkles, FileText } from 'lucide-react';
+import { Badge, Button, Callout, Card, CardBody, CardHeader, Field, Input, PageHeader } from '../../../components/admin/ui';
 
 import { SITE_CONFIG } from '../../../config/site';
 
-interface Newsletter { id: string; subject: string; sent_count: number; failed_count: number; created_at: string; }
+interface Newsletter { id: string; subject: string; html?: string; sent_count: number; failed_count: number; created_at: string; }
 type SendStatus = 'idle' | 'sending' | 'done' | 'error';
 
 function EmailPreview({ subject, html }: { subject: string; html: string }) {
@@ -61,12 +61,50 @@ export default function NewsletterEditor() {
   const [confirm, setConfirm]             = useState(false);
   const [history, setHistory]             = useState<Newsletter[]>([]);
   const [subscriberCount, setSubscriberCount] = useState<number | null>(null);
+  const [generatingDigest, setGeneratingDigest] = useState(false);
 
   useEffect(() => { fetchHistory(); fetchCount(); }, []);
 
   const fetchHistory = async () => { const { data } = await supabase.from('newsletters').select('*').order('created_at', { ascending: false }).limit(20); setHistory(data || []); };
   const fetchCount = async () => { const { count } = await supabase.from('subscribers').select('*', { count: 'exact', head: true }).eq('active', true); setSubscriberCount(count ?? 0); };
   const getToken = async () => { const { data } = await supabase.auth.getSession(); return data.session?.access_token || ''; };
+
+  const drafts = useMemo(() => history.filter(n => n.sent_count === 0 && n.failed_count === 0), [history]);
+
+  const generateFromRecentArticles = async () => {
+    setGeneratingDigest(true);
+    try {
+      const { data: articles } = await supabase
+        .from('articles')
+        .select('title, slug, meta_description, created_at')
+        .eq('published', true)
+        .order('created_at', { ascending: false })
+        .limit(4);
+
+      const rows = articles ?? [];
+      if (rows.length === 0) {
+        setErrorText('Aucun article publié trouvé sur le blog pour préparer la newsletter.');
+        setStatus('error');
+        return;
+      }
+
+      const itemsHtml = rows
+        .map(
+          (art: any) =>
+            `<li style="margin-bottom:14px"><a href="${SITE_CONFIG.url}/blog/${art.slug}" style="font-weight:700;color:#1c1917;text-decoration:none">${art.title}</a>${
+              art.meta_description ? `<br/><span style="color:#57534e;font-size:14px">${art.meta_description}</span>` : ''
+            }</li>`
+        )
+        .join('');
+
+      setSubject(rows.length === 1 ? `Nouveau sur le blog : ${rows[0].title}` : `Les conseils beauté & bien-être du moment`);
+      setHtml(
+        `<p>Bonjour,</p><p>Voici nos derniers conseils et articles préparés pour prendre soin de vous :</p><ul>${itemsHtml}</ul><p>À très bientôt à l’institut !</p>`
+      );
+    } finally {
+      setGeneratingDigest(false);
+    }
+  };
 
   const hasContent = subject.trim() !== '' && plainText(html) !== '';
   const alreadySent = history.find(n => n.subject.trim().toLowerCase() === subject.trim().toLowerCase() && subject.trim() !== '');
@@ -107,11 +145,44 @@ export default function NewsletterEditor() {
           </span>
         }
         actions={
-          <Button variant="ghost" icon={showPreview ? EyeOff : Eye} onClick={() => setShowPreview(v => !v)} aria-pressed={showPreview}>
-            {showPreview ? "Masquer l'aperçu" : "Afficher l'aperçu"}
-          </Button>
+          <>
+            <Button
+              variant="secondary"
+              icon={Sparkles}
+              loading={generatingDigest}
+              onClick={() => void generateFromRecentArticles()}
+            >
+              Pré-remplir avec les derniers articles
+            </Button>
+            <Button variant="ghost" icon={showPreview ? EyeOff : Eye} onClick={() => setShowPreview(v => !v)} aria-pressed={showPreview}>
+              {showPreview ? "Masquer l'aperçu" : "Afficher l'aperçu"}
+            </Button>
+          </>
         }
       />
+
+      {drafts.length > 0 && (
+        <Callout
+          tone="info"
+          title={`Vous avez ${drafts.length} brouillon${drafts.length > 1 ? 's' : ''} préparé${drafts.length > 1 ? 's' : ''} automatiquement`}
+          actions={
+            <Button
+              size="sm"
+              variant="secondary"
+              icon={FileText}
+              onClick={() => {
+                const latest = drafts[0];
+                setSubject(latest.subject || '');
+                setHtml(latest.html || '');
+              }}
+            >
+              Charger dans l’éditeur
+            </Button>
+          }
+        >
+          Dernier brouillon prêt à relire : « <strong>{drafts[0].subject}</strong> ». Cliquez sur « Charger dans l’éditeur » pour le modifier ou l’envoyer.
+        </Callout>
+      )}
 
       <div className={`grid gap-6 ${showPreview ? 'lg:grid-cols-2' : 'grid-cols-1'}`}>
         <div className="space-y-5 min-w-0">

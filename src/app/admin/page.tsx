@@ -18,9 +18,15 @@ import {
   CheckCircle2,
   ChevronRight,
   RefreshCw,
+  Kanban,
+  Rocket,
+  Share2,
+  Workflow,
+  Newspaper,
 } from 'lucide-react';
 import { useModuleFlags } from '../../hooks/useModuleFlags';
 import AdminOnboardingWizard from '../../components/admin/AdminOnboardingWizard';
+import TaskBoardClient from '../../components/admin/TaskBoardClient';
 import MobileHome from '../../components/admin/mobile/home/MobileHome';
 import { loadMoney } from '../../components/admin/mobile/home/homeData';
 import type { MoneyData } from '../../components/admin/mobile/home/homeTypes';
@@ -109,19 +115,19 @@ function KeyFigures({ today }: { today: string }) {
           {/* Le mois : la carte qui compte */}
           <Link
             href="/admin/caisse/journal"
-            className="md:col-span-2 rounded-xl bg-growth p-7 transition-[filter] hover:brightness-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2"
+            className="md:col-span-2 rounded-2xl bg-growth p-7 shadow-sm transition-[filter,transform] hover:brightness-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2"
           >
-            <p className="text-[15px] font-medium text-white first-letter:uppercase">{monthName(today)} · ce mois-ci</p>
-            <p className="mt-2 text-[44px] font-semibold leading-none tracking-tight text-white tabular-nums">
+            <p className="text-[14px] font-semibold uppercase tracking-wider text-white/85">{monthName(today)} · ce mois-ci</p>
+            <p className="mt-2.5 text-[42px] font-bold leading-none tracking-tight text-white tabular-nums">
               {money ? <AnimatedNumber value={money.month} format={formatCHF} /> : skeleton('h-11 w-56 bg-white/30')}
             </p>
-            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[14px] text-white">
+            <p className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-1 text-[13.5px] text-white/95">
               <span>{money ? salesLabel(money.monthCount) : '…'}</span>
               {deltaShown !== null && (
-                <span className={`inline-flex items-center gap-1 font-semibold text-white`}>
-                  {deltaShown >= 0 ? <ArrowUpRight size={15} /> : <ArrowDownRight size={15} />}
+                <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 font-semibold text-white">
+                  {deltaShown >= 0 ? <ArrowUpRight size={14} /> : <ArrowDownRight size={14} />}
                   {deltaShown >= 0 ? '+' : '−'}{Math.abs(deltaShown)} %
-                  <span className="font-normal text-white/90">
+                  <span className="font-normal text-white/85">
                     vs 1–{dayOfMonth(today)} {monthName(prevStart)}
                   </span>
                 </span>
@@ -136,13 +142,13 @@ function KeyFigures({ today }: { today: string }) {
             <Link
               key={f.label}
               href="/admin/caisse/journal"
-              className="rounded-xl bg-stone-50 p-6 transition-colors hover:border-stone-400 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2"
+              className="rounded-2xl bg-white border border-stone-200/80 shadow-[0_1px_3px_rgba(28,25,23,0.04)] p-6 transition-all hover:border-stone-300 hover:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2"
             >
-              <p className="text-[15px] font-medium text-stone-600">{f.label}</p>
-              <p className="mt-2 text-[28px] font-semibold leading-tight tracking-tight text-stone-950 tabular-nums">
+              <p className="text-[14px] font-semibold text-stone-500">{f.label}</p>
+              <p className="mt-2.5 text-[28px] font-bold leading-tight tracking-tight text-stone-950 tabular-nums">
                 {f.amount !== undefined ? <AnimatedNumber value={f.amount} format={formatCHF} /> : skeleton('h-8 w-32 bg-stone-100')}
               </p>
-              <p className="mt-3 text-[14px] text-stone-600">{f.count !== undefined ? `${salesLabel(f.count)}${f.hint}` : '…'}</p>
+              <p className="mt-3 text-[13.5px] text-stone-500">{f.count !== undefined ? `${salesLabel(f.count)}${f.hint}` : '…'}</p>
             </Link>
           ))}
         </div>
@@ -277,17 +283,17 @@ function DesktopDashboard() {
   const iconBtn = 'grid size-9 shrink-0 place-items-center rounded-lg text-stone-500 transition-colors hover:bg-white hover:text-stone-900 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40';
 
   return (
-    <div className="mx-auto w-full max-w-6xl space-y-12">
+    <div className="mx-auto w-full max-w-7xl space-y-10">
       {/* En-tête */}
-      <header className="flex flex-wrap items-end justify-between gap-6">
+      <header className="flex flex-wrap items-end justify-between gap-6 rounded-2xl bg-white border border-stone-200/80 p-6 shadow-[0_1px_3px_rgba(28,25,23,0.03)]">
         <div>
-          <p className="text-[14px] font-medium text-stone-500 first-letter:uppercase">{dateLabel}</p>
-          <h1 className="mt-1 text-[34px] font-semibold leading-tight tracking-tight text-stone-950">
-            {greeting}{firstName ? ` ${firstName}` : ''}
+          <p className="text-[13px] font-semibold uppercase tracking-wider text-stone-500">{dateLabel}</p>
+          <h1 className="mt-1 text-[28px] lg:text-[32px] font-bold leading-tight tracking-tight text-stone-950">
+            {greeting}{firstName ? `, ${firstName}` : ''}
           </h1>
-          <p className="mt-1.5 text-[16px] text-stone-600">
+          <p className="mt-1 text-[15px] text-stone-600">
             {bookingsLoading
-              ? 'Voici l’essentiel de la journée.'
+              ? 'Voici votre poste de pilotage de la journée.'
               : todayBookings.length === 0 && pendingBookings.length === 0
                 ? 'Journée calme : aucun rendez-vous ni demande en attente.'
                 : [
@@ -296,19 +302,25 @@ function DesktopDashboard() {
                   ].filter(Boolean).join(' · ') + '.'}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <Link
+            href="/admin/taches"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-[13.5px] font-semibold text-stone-800 shadow-2xs transition-all hover:bg-stone-50 hover:border-stone-300"
+          >
+            <Kanban size={15} /> Tableau des tâches
+          </Link>
           <Link
             href="/admin/reservations?nouveau=1"
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-stone-100 px-4 text-[14px] font-semibold text-stone-900 transition-colors hover:bg-stone-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40"
+            className="inline-flex h-10 items-center gap-2 rounded-xl border border-stone-200 bg-white px-4 text-[13.5px] font-semibold text-stone-800 shadow-2xs transition-all hover:bg-stone-50 hover:border-stone-300"
           >
-            <CalendarPlus size={16} /> Rendez-vous
+            <CalendarPlus size={15} /> Rendez-vous
           </Link>
           {flags.caisse && (
             <Link
               href="/admin/caisse"
-              className="inline-flex h-10 items-center gap-2 rounded-lg bg-accent px-4 text-[14px] font-semibold text-accent-fg transition-colors hover:bg-accent-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/40 focus-visible:ring-offset-2"
+              className="inline-flex h-10 items-center gap-2 rounded-xl bg-accent px-4 text-[13.5px] font-semibold text-accent-fg shadow-xs transition-colors hover:bg-accent-hover"
             >
-              <CreditCard size={16} /> Encaisser
+              <CreditCard size={15} /> Encaisser
             </Link>
           )}
         </div>
@@ -450,6 +462,88 @@ function DesktopDashboard() {
           </div>
         </section>
       </div>
+
+      {/* Tableau des tâches & contenus de la semaine (Kanban intégré) */}
+      <section aria-labelledby="board-title" className="space-y-4">
+        <div className="flex flex-wrap items-baseline justify-between gap-4">
+          <div>
+            <h2 id="board-title" className="text-[18px] font-bold tracking-tight text-stone-950">
+              Ma semaine : tâches & publications
+            </h2>
+            <p className="text-[13.5px] text-stone-600">
+              Glissez vos cartes entre « Idée », « En cours », « Programmée » et « Publiée », ou lancez la rédaction IA en 1 clic.
+            </p>
+          </div>
+          <Link
+            href="/admin/taches"
+            className="inline-flex items-center gap-1 text-[13.5px] font-semibold text-accent hover:underline underline-offset-4"
+          >
+            Ouvrir le tableau complet <ChevronRight size={14} />
+          </Link>
+        </div>
+        <TaskBoardClient compact />
+      </section>
+
+      {/* Outils d'automatisation & croissance branchés */}
+      <section aria-labelledby="tools-title" className="space-y-3">
+        <h2 id="tools-title" className="text-[17px] font-bold tracking-tight text-stone-950">
+          Outils & automatisations branchés
+        </h2>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          {[
+            {
+              title: 'Pilote automatique SEO',
+              desc: 'Rédige vos articles et posts automatiquement',
+              href: '/admin/autopilot',
+              icon: Rocket,
+              badge: 'Opérationnel',
+            },
+            {
+              title: 'Réseaux sociaux',
+              desc: 'Atelier Instagram & Facebook de la semaine',
+              href: '/admin/social',
+              icon: Share2,
+              badge: 'Connecté',
+            },
+            {
+              title: 'Automatisations 1-clic',
+              desc: 'Publications, brouillons et alertes sans effort',
+              href: '/admin/automations',
+              icon: Workflow,
+              badge: 'Actif',
+            },
+            {
+              title: 'Newsletter & Offres',
+              desc: 'Fidélisez vos clientes en quelques secondes',
+              href: '/admin/newsletter',
+              icon: Newspaper,
+              badge: 'Prêt',
+            },
+          ].map((tool) => (
+            <Link
+              key={tool.href}
+              href={tool.href}
+              className="group flex flex-col justify-between rounded-2xl bg-white border border-stone-200/80 p-4 shadow-[0_1px_2px_rgba(28,25,23,0.03)] hover:border-stone-300 hover:shadow-sm transition-all"
+            >
+              <div className="flex items-center justify-between gap-2 mb-2.5">
+                <span className="grid size-9 place-items-center rounded-xl bg-stone-100 text-stone-800 group-hover:bg-accent group-hover:text-accent-fg transition-colors">
+                  <tool.icon size={17} />
+                </span>
+                <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 ring-1 ring-inset ring-emerald-200/80">
+                  <span className="size-1.5 rounded-full bg-emerald-600" />
+                  {tool.badge}
+                </span>
+              </div>
+              <div>
+                <p className="text-[14.5px] font-bold text-stone-950 group-hover:text-accent transition-colors">
+                  {tool.title}
+                </p>
+                <p className="mt-0.5 text-[12.5px] text-stone-500 leading-snug">{tool.desc}</p>
+              </div>
+            </Link>
+          ))}
+        </div>
+      </section>
 
       {/* Raccourcis */}
       <nav aria-label="Raccourcis" className="flex flex-wrap gap-x-8 gap-y-3">
