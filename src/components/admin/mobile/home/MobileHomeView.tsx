@@ -25,6 +25,7 @@ import {
   RefreshCw,
   Sun,
   UserPlus,
+  Kanban,
 } from 'lucide-react';
 import type { Booking } from '../../../../types/booking';
 import { PERIODE_LABEL, STATUT_LABEL } from '../../../../types/booking';
@@ -45,7 +46,7 @@ export interface MobileHomeViewProps {
 
 const FOCUS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent/50 focus-visible:ring-offset-2 focus-visible:ring-offset-white';
-const CARD = 'rounded-xl bg-stone-50';
+const CARD = 'rounded-2xl bg-white border border-stone-200/80 shadow-[0_1px_2px_rgba(28,25,23,0.04)]';
 const BTN =
   'inline-flex h-11 cursor-pointer items-center justify-center gap-2 rounded-xl px-4 text-[15px] font-semibold active:scale-[0.98] transition-transform';
 
@@ -647,6 +648,19 @@ export default function MobileHomeView({ data, caisseEnabled, onRetry, now: nowP
       {caisseEnabled && <AlertsSection block={data.alerts} onRetry={() => onRetry('alerts')} />}
 
       <div className="space-y-3">
+        <Link
+          href="/admin/taches"
+          className={`${CARD} flex min-h-[64px] items-center gap-3 px-4 py-3 active:bg-stone-100 ${FOCUS}`}
+        >
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-accent text-accent-fg">
+            <Kanban size={20} aria-hidden="true" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[16px] font-bold text-stone-950">Tableau des tâches & contenus</span>
+            <span className="block text-[13.5px] text-stone-600">Idée · En cours · Programmée · Publiée</span>
+          </span>
+          <ChevronRight size={18} className="shrink-0 text-stone-400" aria-hidden="true" />
+        </Link>
         <InstallCard />
         <Link
           href="/admin/analytics"
