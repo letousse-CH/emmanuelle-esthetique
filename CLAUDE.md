@@ -366,8 +366,17 @@ Migration `20261021_social_plan_stories_reels.sql` (appliquée en prod le
   marine du site), vidéo Pexels (CORS ouvert), carton final ; encodage
   Mediabunny (versions figées 1.61.3, H.264 + AAC 48 kHz, encodeur AAC de
   secours), métadonnées en tête, `edts` renommé `free` (`utils/mp4Boxes.ts`) —
-  Instagram refuse les listes d'éditions. MP4 déposé sur R2 par morceaux de
-  5 Mio (`/api/admin/social/video`, Netlify refuse les corps de plus de 6 Mo).
+  Instagram refuse les listes d'éditions. **MP4 déposé par le navigateur
+  directement sur R2** (PUT signé par `/api/admin/social/video`, 20 min) :
+  jusqu'au 2026-12-04 il montait par morceaux de 5 Mio à travers cette route et
+  AUCUN Reel n'est jamais parti — une fonction Netlify encode le corps binaire
+  en base64 (+33 %), un morceau de 5 Mio y pèse 6,67 Mio et dépassait le
+  plafond de 6 Mo (413 rendu par la plateforme, avant la route). Pas de repli
+  par morceaux possible : le maximum qui tienne dans le plafond (4,5 Mio) est
+  sous le minimum d'un envoi multipart S3/R2 (5 Mio). Le bucket doit donc
+  autoriser PUT depuis le domaine du site — `npx tsx scripts/r2-cors.ts`
+  (essai, puis `--write`), ou à la main dans Cloudflare › R2 › Settings › CORS
+  Policy si le jeton n'a que les droits sur les objets.
   Facebook : `video_reels` (start → `file_url` sur rupload → finish).
 - **Musique** : l'API Meta ne donne pas accès à la musique d'Instagram ; elle est
   intégrée au MP4, depuis la bibliothèque `social_music` (MP3 ≤ 4 Mo, licences

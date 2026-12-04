@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { validateSupabaseToken, getBearerToken } from '../../../../../utils/apiAuth';
 import { getR2PublicUrl } from '../../../../../utils/r2Config';
+import { MAX_NETLIFY_BODY_BYTES, MAX_NETLIFY_BODY_LABEL } from '../../../../../utils/netlifyLimits';
 
 /**
  * Relais des photos (et des musiques des Reels) de la médiathèque.
@@ -10,12 +11,14 @@ import { getR2PublicUrl } from '../../../../../utils/r2Config';
  * musique ne pourrait pas être décodée pour le montage. Servies depuis le
  * site, elles deviennent de même origine. Réservé à l'admin, et limité aux
  * hôtes de la médiathèque (pas de relais ouvert vers n'importe quelle URL).
- * Netlify limite une réponse à 6 Mo : les musiques s'en tiennent à 4 Mo.
+ * Le plafond de Netlify vaut aussi pour une RÉPONSE, et le binaire y est
+ * encodé en base64 : 4 Mio au plus (voir `utils/netlifyLimits.ts`). C'est la
+ * raison de la limite de 4 Mo des musiques.
  */
 export const runtime = 'nodejs';
 
 const EXTRA_HOSTS = ['images.pexels.com', 'images.unsplash.com'];
-const MAX_BYTES = 6 * 1024 * 1024;
+const MAX_BYTES = MAX_NETLIFY_BODY_BYTES;
 
 async function allowedHosts(): Promise<Set<string>> {
   const hosts = new Set(EXTRA_HOSTS);
@@ -46,7 +49,7 @@ export async function GET(req: NextRequest) {
       return NextResponse.json({ error: `Image indisponible (${res.status}).` }, { status: 502 });
     }
     const body = Buffer.from(await res.arrayBuffer());
-    if (body.length > MAX_BYTES) return NextResponse.json({ error: 'Fichier trop lourd (6 Mo au plus).' }, { status: 413 });
+    if (body.length > MAX_BYTES) return NextResponse.json({ error: `Fichier trop lourd (${MAX_NETLIFY_BODY_LABEL} au plus).` }, { status: 413 });
     return new NextResponse(body, {
       headers: { 'Content-Type': type, 'Cache-Control': 'private, max-age=3600' },
     });

@@ -11,7 +11,7 @@ import {
   type SocialKind, type SocialNetwork, type SocialPost, type SocialSourceType, type SocialVisual,
 } from '../../../types/social';
 import { renderToJpeg, visualHash, type VisualBrand } from '../../../utils/socialVisual';
-import { api, sessionToken } from './api';
+import { api, ApiError, sessionToken } from './api';
 import { loadLibrary, suggestPhoto, type LibraryPhoto } from './PhotoPicker';
 
 export type EditorSource =
@@ -155,27 +155,49 @@ export async function uploadVisual(visual: SocialVisual, brand: VisualBrand): Pr
   return (await api<{ url: string }>('/api/admin/social/visual', blob)).url;
 }
 
-const PART = 5 * 1024 * 1024; // le minimum de S3/R2 pour un morceau (sauf le dernier)
-
-/** Dépose un MP4 sur R2 par morceaux (Netlify refuse les requêtes de plus de 6 Mo). */
+/**
+ * Dépose un MP4 sur R2 et renvoie son adresse publique.
+ *
+ * Le fichier part DIRECTEMENT du navigateur vers R2, par une autorisation
+ * signée que la route se contente de délivrer : les octets ne passent pas par
+ * Netlify, dont les fonctions plafonnent à 6 Mo de corps de requête (base64
+ * compris, soit 4,5 Mio de données réelles) — un Reel en pèse 10 à 40.
+ *
+ * `XMLHttpRequest` et non `fetch` : lui seul rapporte l'avancement de l'envoi.
+ */
 export async function uploadMp4(mp4: Blob, onProgress?: (p: number) => void): Promise<string> {
-  const { key, uploadId } = await api<{ key: string; uploadId: string }>('/api/admin/social/video?action=start', {});
-  const parts: { n: number; etag: string }[] = [];
-  try {
-    for (let n = 1, offset = 0; offset < mp4.size; n++, offset += PART) {
-      const chunk = new Blob([mp4.slice(offset, offset + PART)], { type: 'application/octet-stream' });
-      const { etag } = await api<{ etag: string }>(
-        `/api/admin/social/video?action=part&key=${encodeURIComponent(key)}&uploadId=${encodeURIComponent(uploadId)}&n=${n}`,
-        chunk,
-      );
-      parts.push({ n, etag });
-      onProgress?.(Math.min(1, (offset + PART) / mp4.size));
-    }
-    return (await api<{ url: string }>('/api/admin/social/video?action=complete', { key, uploadId, parts })).url;
-  } catch (err) {
-    await api('/api/admin/social/video?action=abort', { key, uploadId }).catch(() => {});
-    throw err;
-  }
+  const { uploadUrl, publicUrl } = await api<{ uploadUrl: string; publicUrl: string }>(
+    '/api/admin/social/video?action=sign',
+    {},
+  );
+  await new Promise<void>((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', uploadUrl, true);
+    // C'est cet en-tête qui fixe le type sous lequel R2 enregistre le fichier,
+    // puis le sert à Instagram et Facebook, qui le téléchargent par son adresse.
+    xhr.setRequestHeader('Content-Type', 'video/mp4');
+    xhr.upload.onprogress = (e) => {
+      if (e.lengthComputable) onProgress?.(Math.min(1, e.loaded / e.total));
+    };
+    xhr.onload = () =>
+      xhr.status >= 200 && xhr.status < 300
+        ? resolve()
+        : reject(new ApiError(
+            xhr.status === 403
+              ? "Dépôt de la vidéo refusé par R2 : autorisation expirée, ou règle CORS absente sur le bucket."
+              : `Dépôt de la vidéo refusé par R2 (erreur ${xhr.status}).`,
+            xhr.status,
+          ));
+    // Une requête bloquée faute de règle CORS échoue ici, sans statut.
+    xhr.onerror = () => reject(new ApiError(
+      "Envoi de la vidéo interrompu : vérifiez le réseau, et que le bucket R2 autorise le dépôt depuis ce site (règle CORS).",
+      0,
+    ));
+    xhr.onabort = () => reject(new ApiError('Envoi de la vidéo interrompu.', 0));
+    xhr.send(mp4);
+  });
+  onProgress?.(1);
+  return publicUrl;
 }
 
 /** Monte, encode et dépose un Reel. Renvoie la vidéo et sa couverture. */
