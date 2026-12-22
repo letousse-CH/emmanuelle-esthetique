@@ -167,9 +167,13 @@
 
 /* Arrivée d'une page : un fondu bref. Opacité seule — une transformation
    créerait un bloc conteneur et décalerait les éléments `fixed` (boutons
-   flottants, barres d'action). Coupé par `prefers-reduced-motion` plus bas. */
+   flottants, barres d'action). Coupé par `prefers-reduced-motion` plus bas.
+   Remplissage `backwards` et jamais `both`/`forwards` : une animation qui
+   garde son état final garde aussi son contexte d'empilement, et toute
+   fenêtre (`fixed z-50`) posée dans la page passerait sous le menu et la
+   barre du haut. */
 @keyframes admin-enter { from { opacity: 0; } to { opacity: 1; } }
-.admin-shell .admin-main > * { animation: admin-enter 0.2s ease-out both; }
+.admin-shell .admin-main > * { animation: admin-enter 0.2s ease-out backwards; }
 
 /* Barres de graphique qui poussent depuis leur base, pastilles qui apparaissent
    d'un léger rebond (quantité ajoutée au ticket, cliente comptée). Le délai de
